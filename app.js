@@ -133,6 +133,7 @@
   var toastRoot = document.getElementById('toastRoot');
   var topbarActions = document.getElementById('topbarActions');
   var fileInput = document.getElementById('fileInput');
+  var wechatDirInput = document.getElementById('wechatDirInput');
   var importInput = document.getElementById('importInput');
 
   function getBank(id) {
@@ -454,10 +455,11 @@
         '<div class="upload-icon">📄</div>' +
         '<div class="upload-text">' +
           '<h3>上传题库文件</h3>' +
-          '<p>点击选择，或把 .docx 文件拖到这里（可以一次选多个文件）</p>' +
+          '<p>选择 .docx 文件，或把电脑微信聊天里的文件直接拖到这里（可一次选多个）</p>' +
         '</div>' +
         '<div class="upload-actions">' +
           '<button class="btn btn-primary btn-lg" type="button" id="pickFilesBtn">选择题库文件</button>' +
+          '<button class="btn btn-ghost btn-lg" type="button" id="wechatBtn">💬 从微信读取</button>' +
         '</div>' +
       '</div>' +
       '<div class="section-head"><h2>我的题库</h2><span class="count-label">' + (banks.length ? '共 ' + banks.length + ' 个题库' : '') + '</span></div>' +
@@ -474,6 +476,8 @@
     // 绑定事件
     var pickBtn = document.getElementById('pickFilesBtn');
     pickBtn.onclick = function () { fileInput.value = ''; fileInput.click(); };
+    var wechatBtn = document.getElementById('wechatBtn');
+    if (wechatBtn) wechatBtn.onclick = openWechatImport;
     var uploadCard = document.getElementById('uploadCard');
     ['dragenter', 'dragover'].forEach(function (ev) {
       uploadCard.addEventListener(ev, function (e) { e.preventDefault(); e.stopPropagation(); uploadCard.classList.add('dragover'); });
@@ -536,10 +540,13 @@
           : '请选择 Word 文档（.docx 格式）。')
       });
     }
-    if (docxFiles.length) {
-      uploadQueue = uploadQueue.concat(docxFiles);
-      processUploadQueue();
-    }
+    if (docxFiles.length) enqueueDocxFiles(docxFiles);
+  }
+
+  function enqueueDocxFiles(files) {
+    if (!files || !files.length) return;
+    uploadQueue = uploadQueue.concat(files);
+    processUploadQueue();
   }
 
   async function processUploadQueue() {
@@ -675,6 +682,334 @@
       };
       function finish(v) { closeModal(); resolve(v); }
     });
+  }
+
+  /* ------------------------------------------------------------------ *
+   * 从微信文件读取（电脑版微信文件夹 / 手机引导）
+   * ------------------------------------------------------------------ */
+
+  var WECHAT_SKIP_DIRS = {
+    image: 1, images: 1, video: 1, videos: 1, customemotion: 1, cache: 1,
+    emoji: 1, emojis: 1, headimage: 1, headimg: 1, avatar: 1, avatars: 1,
+    sns: 1, fav: 1, favorite: 1, favorites: 1, temp: 1, tmp: 1, backup: 1,
+    attach: 1, sticker: 1, stickers: 1, cdn: 1, filehelper: 1, db_storage: 1,
+    tempfromphone: 1, msgattach: 1
+  };
+
+  function formatFileSize(n) {
+    if (n == null) return '';
+    if (n < 1024) return n + ' B';
+    if (n < 1048576) return (n / 1024).toFixed(n < 10240 ? 1 : 0) + ' KB';
+    return (n / 1048576).toFixed(1) + ' MB';
+  }
+
+  function formatDateTime(ms) {
+    if (!ms) return '未知时间';
+    var d = new Date(ms);
+    function p(x) { return (x < 10 ? '0' : '') + x; }
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+
+  function openWechatImport() {
+    var coarse = false;
+    try { coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); } catch (e) { /* ignore */ }
+    if (coarse) { showWechatMobileGuide(); return; }
+    openWechatDesktopGuide(typeof window.showDirectoryPicker !== 'function');
+  }
+
+  function openWechatDesktopGuide(useFallback) {
+    openModal(
+      '<div class="modal-head">' +
+        '<div><h3>从微信文件读取</h3><p class="sub">直接读取电脑版微信聊天里收到的 Word 文档</p></div>' +
+        '<button class="modal-close" type="button" data-modal-close aria-label="关闭">✕</button>' +
+      '</div>' +
+      '<div class="modal-body">' +
+        '<div class="wechat-guide">' +
+          '<div class="guide-steps">' +
+            '<div class="guide-step"><span class="step-no">1</span><div><b>点击下面的按钮</b><p>会弹出「选择文件夹」窗口，一般已经定位在电脑的「文档」文件夹。</p></div></div>' +
+            '<div class="guide-step"><span class="step-no">2</span><div><b>选中微信的文件夹</b><p>找到并单击选中 <code>WeChat Files</code>（旧版微信）或 <code>xwechat_files</code>（新版微信），再点「选择文件夹」。</p></div></div>' +
+            '<div class="guide-step"><span class="step-no">3</span><div><b>勾选要导入的题库</b><p>小助手会自动列出里面收到的所有 .docx 文档，按时间从新到旧排列，勾选后直接导入。</p></div></div>' +
+          '</div>' +
+          '<div class="wechat-note">💡 找不到文件夹？也可以在电脑微信的聊天窗口里，把文件直接拖到本页面上传区域；或者在微信里右键文件 →「在文件夹中显示」看看它存在哪里。文件只在本机浏览器里读取和解析，不会上传到服务器。</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="modal-foot">' +
+        '<button class="btn btn-ghost" type="button" data-act="cancel">取消</button>' +
+        '<button class="btn btn-primary" type="button" data-act="open">' + (useFallback ? '选择微信文件夹' : '打开微信文件夹') + '</button>' +
+      '</div>',
+      { size: 'modal-wide', focus: false, onDismiss: closeModal }
+    );
+    modalRoot.querySelector('[data-act="cancel"]').onclick = closeModal;
+    modalRoot.querySelector('[data-act="open"]').onclick = function () {
+      closeModal();
+      if (useFallback) {
+        wechatDirInput.value = '';
+        wechatDirInput.click();
+      } else {
+        pickWechatDirectory();
+      }
+    };
+  }
+
+  function showWechatMobileGuide() {
+    openModal(
+      '<div class="modal-head">' +
+        '<div><h3>手机上导入微信文件</h3><p class="sub">微信聊天里的 .docx 题库文件</p></div>' +
+        '<button class="modal-close" type="button" data-modal-close aria-label="关闭">✕</button>' +
+      '</div>' +
+      '<div class="modal-body">' +
+        '<div class="wechat-guide">' +
+          '<div class="wechat-note">手机系统不允许网页直接读取微信聊天记录，所以要先在微信里把文件保存到手机，只需几秒：</div>' +
+          '<div class="guide-steps">' +
+            '<div class="guide-step"><span class="step-no">1</span><div><b>在微信里点开那个 .docx 文件</b><p>找到聊天里的题库文件，点开它。</p></div></div>' +
+            '<div class="guide-step"><span class="step-no">2</span><div><b>保存到手机</b>' +
+              '<p><b>苹果手机：</b>点右上角「…」→「用其他应用打开」→「存储到“文件”」。</p>' +
+              '<p><b>安卓手机：</b>点右上角「…」→「保存到手机」（或「用其他应用打开」→ 选「文件管理」/ 浏览器）。</p>' +
+            '</div></div>' +
+            '<div class="guide-step"><span class="step-no">3</span><div><b>回到这里选择文件</b><p>点击下面的「去选择题库文件」，在弹出的文件列表里找到刚才保存的 .docx 文件（一般在「文件」或「下载 / Download」里）即可导入。</p></div></div>' +
+          '</div>' +
+          '<div class="wechat-note">💡 电脑版微信收到的文件更方便：在电脑上打开小助手，点「从微信读取」，或者直接把微信聊天窗口里的文件拖进上传区域。</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="modal-foot">' +
+        '<button class="btn btn-ghost" type="button" data-act="cancel">关闭</button>' +
+        '<button class="btn btn-primary" type="button" data-act="pick">去选择题库文件</button>' +
+      '</div>',
+      { size: 'modal-wide', focus: false, onDismiss: closeModal }
+    );
+    modalRoot.querySelector('[data-act="cancel"]').onclick = closeModal;
+    modalRoot.querySelector('[data-act="pick"]').onclick = function () {
+      closeModal();
+      fileInput.value = '';
+      fileInput.click();
+    };
+  }
+
+  function showWechatScanning(folderName) {
+    openModal(
+      '<div class="loading-box">' +
+        '<div class="spinner"></div>' +
+        '<div class="title">正在扫描微信文件…</div>' +
+        '<div class="sub">文件夹：' + esc(folderName) + '<br>已找到 <span id="wechatScanCount">0</span> 个 Word 文档</div>' +
+      '</div>',
+      { size: 'modal-sm', focus: false, onDismiss: closeModal }
+    );
+  }
+
+  function updateWechatScanCount(n) {
+    var el = document.getElementById('wechatScanCount');
+    if (el) el.textContent = String(n);
+  }
+
+  function scanDirectoryHandle(rootHandle, onProgress) {
+    return new Promise(function (resolve) {
+      var results = [];
+      var stopped = false;
+      var visited = 0;
+      var MAX_RESULTS = 1000;
+      var MAX_VISITED = 60000;
+
+      async function walk(dirHandle, relPath, depth) {
+        if (stopped || depth > 8) return;
+        var entries = [];
+        try {
+          for await (var h of dirHandle.values()) {
+            if (++visited > MAX_VISITED) { stopped = true; return; }
+            entries.push(h);
+          }
+        } catch (e) { return; }
+        // 如果用户选的是「文档」这样的大文件夹，且里面直接有微信文件夹，就只扫描微信文件夹
+        if (depth === 0) {
+          var wechatDirs = entries.filter(function (x) { return x.kind === 'directory' && /^(wechat files|xwechat_files)$/i.test(x.name || ''); });
+          if (wechatDirs.length) entries = wechatDirs;
+        }
+        for (var i = 0; i < entries.length; i++) {
+          if (stopped) return;
+          var item = entries[i];
+          if (item.kind === 'directory') {
+            var dn = (item.name || '').toLowerCase();
+            if (!item.name || item.name.charAt(0) === '.' || WECHAT_SKIP_DIRS[dn]) continue;
+            try { await walk(item, relPath ? relPath + '/' + item.name : item.name, depth + 1); } catch (e) { /* ignore */ }
+          } else if (item.kind === 'file') {
+            var name = item.name || '';
+            if (/^~\$/.test(name) || !/\.docx$/i.test(name)) continue;
+            try {
+              var file = await item.getFile();
+              if (!file || !file.size) continue;
+              results.push({ name: file.name || name, path: relPath || '', mtime: file.lastModified || 0, size: file.size || 0, file: file });
+              if (onProgress) onProgress(results.length);
+              if (results.length >= MAX_RESULTS) { stopped = true; return; }
+            } catch (e) { /* ignore unreadable file */ }
+          }
+        }
+      }
+
+      walk(rootHandle, '', 0).then(function () { resolve(results); }).catch(function () { resolve(results); });
+    });
+  }
+
+  async function pickWechatDirectory() {
+    var dirHandle;
+    try {
+      dirHandle = await window.showDirectoryPicker({ id: 'wechat-files', mode: 'read', startIn: 'documents' });
+    } catch (e) {
+      if (e && e.name === 'AbortError') return; // 用户取消
+      console.warn('打开文件夹选择器失败，改用文件夹上传方式', e);
+      wechatDirInput.value = '';
+      wechatDirInput.click();
+      return;
+    }
+    showWechatScanning(dirHandle.name || '微信文件夹');
+    var results = await scanDirectoryHandle(dirHandle, updateWechatScanCount);
+    if (!results.length) {
+      showWechatNoFiles(dirHandle.name || '所选文件夹');
+      return;
+    }
+    showWechatFileList(results, dirHandle.name || '微信文件夹');
+  }
+
+  function showWechatNoFiles(folderName) {
+    openModal(
+      '<div class="confirm-box">' +
+        '<div class="confirm-icon">📂</div>' +
+        '<h3>没有找到 Word 文档</h3>' +
+        '<p>在「' + esc(folderName) + '」里没有找到 .docx 文件。\n\n请确认选择的是微信的 WeChat Files（旧版微信）或 xwechat_files（新版微信）文件夹，并且里面有聊天收到的 .docx 文档。</p>' +
+      '</div>' +
+      '<div class="confirm-actions">' +
+        '<button class="btn btn-ghost" type="button" data-act="cancel">取消</button>' +
+        '<button class="btn btn-primary" type="button" data-act="again">重新选择文件夹</button>' +
+      '</div>',
+      { size: 'modal-sm', focus: false, onDismiss: closeModal }
+    );
+    modalRoot.querySelector('[data-act="cancel"]').onclick = closeModal;
+    modalRoot.querySelector('[data-act="again"]').onclick = function () {
+      closeModal();
+      pickWechatDirectory();
+    };
+  }
+
+  function showWechatFileList(rawEntries, folderName) {
+    var entries = rawEntries.map(function (e, i) { return { name: e.name, path: e.path, mtime: e.mtime, size: e.size, file: e.file, _i: i }; });
+    entries.sort(function (a, b) { return (b.mtime || 0) - (a.mtime || 0); });
+    var selected = {};
+    var query = '';
+    var LIMIT_DISPLAY = 500;
+
+    openModal(
+      '<div class="modal-head">' +
+        '<div><h3>选择要导入的题库文件</h3><p class="sub">文件夹：' + esc(folderName) + ' · 共找到 ' + entries.length + ' 个 .docx 文档</p></div>' +
+        '<button class="modal-close" type="button" data-modal-close aria-label="关闭">✕</button>' +
+      '</div>' +
+      '<div class="modal-body">' +
+        '<div class="wechat-toolbar">' +
+          '<div class="search-box"><input type="text" id="wechatSearch" placeholder="搜索文件名或月份，如：高数、2024-11…" autocomplete="off"></div>' +
+          '<button class="btn btn-ghost btn-sm" type="button" id="wechatSelectAll">全选当前</button>' +
+          '<button class="btn btn-ghost btn-sm" type="button" id="wechatSelectNone">清空</button>' +
+        '</div>' +
+        '<div class="wechat-list" id="wechatList"></div>' +
+      '</div>' +
+      '<div class="modal-foot">' +
+        '<span class="foot-note" id="wechatSelCount">已选 0 个文件</span>' +
+        '<button class="btn btn-ghost" type="button" data-act="cancel">取消</button>' +
+        '<button class="btn btn-primary" type="button" id="wechatImportBtn" disabled>导入选中的文件</button>' +
+      '</div>',
+      { size: 'modal-wide', focus: false, onDismiss: closeModal }
+    );
+
+    var listEl = modalRoot.querySelector('#wechatList');
+    var searchEl = modalRoot.querySelector('#wechatSearch');
+    var countEl = modalRoot.querySelector('#wechatSelCount');
+    var importBtn = modalRoot.querySelector('#wechatImportBtn');
+
+    function filtered() {
+      if (!query) return entries;
+      return entries.filter(function (e) {
+        return ((e.name || '') + ' ' + (e.path || '')).toLowerCase().indexOf(query) >= 0;
+      });
+    }
+    function updateFooter() {
+      var n = Object.keys(selected).length;
+      countEl.textContent = '已选 ' + n + ' 个文件';
+      importBtn.disabled = n === 0;
+      importBtn.textContent = n ? '导入选中的 ' + n + ' 个文件' : '导入选中的文件';
+    }
+    function renderList() {
+      var items = filtered();
+      if (!items.length) {
+        listEl.innerHTML = '<div class="wechat-empty">没有找到匹配的文件，换个关键词试试～</div>';
+        return;
+      }
+      var shown = items.slice(0, LIMIT_DISPLAY);
+      listEl.innerHTML = shown.map(function (e) {
+        var idx = e._i;
+        return '<label class="wechat-item' + (selected[idx] ? ' checked' : '') + '">' +
+          '<input type="checkbox" data-idx="' + idx + '"' + (selected[idx] ? ' checked' : '') + '>' +
+          '<div class="wechat-item-main">' +
+            '<div class="wechat-name">' + esc(e.name) + '</div>' +
+            '<div class="wechat-path">' + esc((e.path || '根目录') + ' · ' + formatFileSize(e.size) + ' · ' + formatDateTime(e.mtime)) + '</div>' +
+          '</div>' +
+        '</label>';
+      }).join('') + (items.length > LIMIT_DISPLAY ? '<div class="preview-more">还有 ' + (items.length - LIMIT_DISPLAY) + ' 个文件，请用搜索缩小范围</div>' : '');
+    }
+
+    listEl.addEventListener('change', function (e) {
+      var cb = e.target.closest ? e.target.closest('input[type="checkbox"]') : null;
+      if (!cb) return;
+      var idx = cb.dataset.idx;
+      if (cb.checked) selected[idx] = true; else delete selected[idx];
+      var label = cb.closest('.wechat-item');
+      if (label) label.classList.toggle('checked', cb.checked);
+      updateFooter();
+    });
+    searchEl.addEventListener('input', function () {
+      query = searchEl.value.trim().toLowerCase();
+      renderList();
+    });
+    modalRoot.querySelector('#wechatSelectAll').onclick = function () {
+      filtered().forEach(function (e) { selected[e._i] = true; });
+      renderList();
+      updateFooter();
+    };
+    modalRoot.querySelector('#wechatSelectNone').onclick = function () {
+      selected = {};
+      renderList();
+      updateFooter();
+    };
+    modalRoot.querySelector('[data-act="cancel"]').onclick = closeModal;
+    importBtn.onclick = function () {
+      var files = [];
+      entries.forEach(function (e) { if (selected[e._i]) files.push(e.file); });
+      if (!files.length) return;
+      closeModal();
+      enqueueDocxFiles(files);
+    };
+
+    renderList();
+    updateFooter();
+  }
+
+  function handleWechatDirInputChange(e) {
+    var files = Array.prototype.slice.call(e.target.files || []);
+    e.target.value = '';
+    if (!files.length) return;
+    var entries = [];
+    files.forEach(function (f) {
+      var name = f.name || '';
+      if (/^~\$/.test(name) || !/\.docx$/i.test(name)) return;
+      if (!f.size) return;
+      var rel = f.webkitRelativePath || name;
+      var parts = rel.split('/');
+      parts.pop();
+      entries.push({ name: name, path: parts.join('/'), mtime: f.lastModified || 0, size: f.size || 0, file: f });
+    });
+    if (!entries.length) {
+      showAlert({
+        icon: '📂', title: '没有找到 Word 文档',
+        message: '所选文件夹里没有 .docx 文件。\n\n请确认选择了微信的 WeChat Files（旧版微信）或 xwechat_files（新版微信）文件夹。'
+      });
+      return;
+    }
+    showWechatFileList(entries, '所选文件夹');
   }
 
   /* ------------------------------------------------------------------ *
@@ -1677,6 +2012,7 @@
       e.target.value = '';
       if (f) handleImportFile(f);
     });
+    wechatDirInput.addEventListener('change', handleWechatDirInputChange);
     document.getElementById('brandBtn').addEventListener('click', goHome);
     document.addEventListener('keydown', onGlobalKeydown);
 
