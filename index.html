@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <title>刷题小助手 · 上传 Word 题库，立刻开刷</title>
+  <meta name="description" content="上传 Word 题库（.docx），自动识别单选、多选、填空题，手机电脑都能打乱顺序刷题。">
+  <meta name="theme-color" content="#5b4ff0">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="刷题小助手">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-view="home">
+  <div class="bg-decor" aria-hidden="true">
+    <span class="blob blob-1"></span>
+    <span class="blob blob-2"></span>
+    <span class="blob blob-3"></span>
+  </div>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <button class="brand" id="brandBtn" type="button" title="回到首页">
+        <span class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 48 48" width="38" height="38" fill="none">
+            <rect width="48" height="48" rx="14" fill="url(#g1)"/>
+            <path d="M13 16.5c0-1.4 1.1-2.5 2.5-2.5H22v19h-6.5A2.5 2.5 0 0 1 13 30.5v-14Z" fill="#fff" fill-opacity=".95"/>
+            <path d="M35 16.5c0-1.4-1.1-2.5-2.5-2.5H26v19h6.5a2.5 2.5 0 0 0 2.5-2.5v-14Z" fill="#fff" fill-opacity=".8"/>
+            <path d="M24 13.5v20" stroke="#5b4ff0" stroke-width="2" stroke-linecap="round"/>
+            <path d="M16.5 19.5h3M16.5 23.5h3M28.5 19.5h3M28.5 23.5h3" stroke="#5b4ff0" stroke-width="1.8" stroke-linecap="round" stroke-opacity=".55"/>
+            <defs>
+              <linearGradient id="g1" x1="4" y1="2" x2="44" y2="46" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#7c6cff"/>
+                <stop offset="1" stop-color="#4f46e5"/>
+              </linearGradient>
+            </defs>
+          </svg>
+        </span>
+        <span class="brand-text">
+          <b>刷题小助手</b>
+          <small>把题库装进口袋，随时开刷</small>
+        </span>
+      </button>
+      <div class="topbar-actions" id="topbarActions"></div>
+    </div>
+  </header>
+
+  <main class="app" id="app">
+    <section id="view-home" class="view"></section>
+    <section id="view-manage" class="view hidden"></section>
+    <section id="view-practice" class="view hidden"></section>
+    <section id="view-summary" class="view hidden"></section>
+  </main>
+
+  <input type="file" id="fileInput" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple hidden>
+  <input type="file" id="importInput" accept=".json,application/json" hidden>
+
+  <div id="modalRoot"></div>
+  <div id="toastRoot" class="toast-root" aria-live="polite"></div>
+
+  <script src="vendor/mammoth.browser.min.js"></script>
+  <script src="parser.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
