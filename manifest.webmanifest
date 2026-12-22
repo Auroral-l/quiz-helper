@@ -1,0 +1,25 @@
+{
+  "name": "刷题小助手",
+  "short_name": "刷题小助手",
+  "description": "上传 Word 题库（.docx），自动识别单选、多选、填空题，手机电脑都能打乱顺序刷题。",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f2ff",
+  "theme_color": "#5b4ff0",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
